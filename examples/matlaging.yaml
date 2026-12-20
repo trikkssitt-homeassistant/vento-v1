@@ -3,8 +3,9 @@
 # fan.vento_sov2 og fan.vento_sov3. Sov1 følger Stue via paret (inn ved ventilasjon).
 #
 # Rammer:
-#  - Start når Bora-viften slår seg på, eller manuelt.
-#  - Stopp 10 min etter at Bora er av, eller etter maks 90 min.
+#  - Start når Bora-viften trekker > 20 W i 1 min (plugg-effekt, ikke bryter:
+#    bryteren er bare strømforsyning og står alltid på), eller manuelt.
+#  - Stopp 10 min etter < 5 W, etter maks 90 min, eller ved HA-oppstart.
 #  - Forrige hastighet og airflow lagres i en snapshot og settes tilbake.
 #  - CO2/fukt- og utluftingsautomasjonene må sjekke
 #    input_boolean.ventilasjon_matlaging = off, så de ikke overstyrer.
@@ -77,9 +78,10 @@ automation:
     alias: Kjøkken - Ventilasjon matlaging - Bora på
     mode: single
     triggers:
-      - trigger: state
-        entity_id: switch.ventilator
-        to: "on"
+      - trigger: numeric_state
+        entity_id: sensor.ventilator_power
+        above: 20
+        for: { minutes: 1 }
     actions:
       - action: script.hjem_ventilasjon_matlaging_start
 
@@ -87,13 +89,19 @@ automation:
     alias: Kjøkken - Ventilasjon matlaging - Slutt
     mode: single
     triggers:
-      - trigger: state
-        entity_id: switch.ventilator
-        to: "off"
+      - trigger: numeric_state
+        entity_id: sensor.ventilator_power
+        below: 5
         for: { minutes: 10 }
       - trigger: state
         entity_id: input_boolean.ventilasjon_matlaging
         to: "on"
         for: { minutes: 90 }
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: state
+        entity_id: input_boolean.ventilasjon_matlaging
+        state: "on"
     actions:
       - action: script.hjem_ventilasjon_matlaging_stopp
